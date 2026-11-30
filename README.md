@@ -26,7 +26,7 @@ Les entreprises modernes font face à trois défis majeurs lors du déploiement 
 
 ---
 
-### 3. Stack Technique (100% Open-Source / 0 USD)
+### 3. Stack Technique
 
 * **Virtualisation / Cloud :** Proxmox VE / VirtualBox (ou Oracle Cloud Always Free) + Ubuntu Server 24.04 LTS.
 * **Réseau & Load Balancing :** WireGuard VPN, HAProxy, MetalLB, Cert-Manager (TLS/HTTPS).
@@ -37,7 +37,7 @@ Les entreprises modernes font face à trois défis majeurs lors du déploiement 
 
 ---
 
-### 4. Livrables & Scénarios de Validation (Soutenance)
+### 4. Livrables & Scénarios de Validation
 
 1. **Dépôt Git (Infrastructure & Application) :** Contenant les manifestes Kubernetes, les charts Helm et les workflows CI/CD.
 2. **Démonstration d’attaque bloquée :** Simulation d'une injection SQL bloquée par le WAF et tentative d'accès non chiffré rejetée par le Service Mesh.
