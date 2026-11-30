@@ -33,7 +33,14 @@ def ensure_schema() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global pool
-    pool = ConnectionPool(DATABASE_URL, min_size=1, max_size=5, open=False, kwargs={"row_factory": dict_row})
+    pool = ConnectionPool(
+        DATABASE_URL,
+        min_size=1,
+        max_size=5,
+        open=False,
+        check=ConnectionPool.check_connection,
+        kwargs={"row_factory": dict_row},
+    )
     pool.open(wait=False)
     try:
         ensure_schema()
