@@ -1,0 +1,50 @@
+# Site B runs a CloudNativePG replica cluster that streams WAL from site A.
+# Promote it by setting spec.replica.enabled=false (see scripts/failover.sh).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+spec:
+  instances: 1
+  storage:
+    size: 1Gi
+  bootstrap:
+    pg_basebackup:
+      source: site-a
+  replica:
+    enabled: true
+    source: site-a
+  externalClusters:
+    - name: site-a
+      connectionParameters:
+        host: site-a-pg
+        port: "5432"
+        user: streaming_replica
+        dbname: postgres
+        sslmode: verify-ca
+      sslKey:
+        name: site-a-replication
+        key: tls.key
+      sslCert:
+        name: site-a-replication
+        key: tls.crt
+      sslRootCert:
+        name: site-a-ca
+        key: ca.crt
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+---
+# Selector-less service; scripts/up.sh creates the EndpointSlice that points at site A.
+apiVersion: v1
+kind: Service
+metadata:
+  name: site-a-pg
+spec:
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 30432

@@ -1,0 +1,32 @@
+name: hybrid-edge
+
+services:
+  waf:
+    image: owasp/modsecurity-crs:4.31.0-nginx-alpine-202611300311
+    environment:
+      BACKEND: http://lb:8080
+      PORT: "8080"
+      PARANOIA: "1"
+      ANOMALY_INBOUND: "5"
+      ANOMALY_OUTBOUND: "4"
+      BLOCKING_PARANOIA: "1"
+      MODSEC_RULE_ENGINE: "On"
+      MODSEC_AUDIT_LOG: /dev/stdout
+      MODSEC_AUDIT_LOG_FORMAT: JSON
+    ports:
+      - "8080:8080"
+    depends_on:
+      - lb
+    networks: [hybrid-cloud]
+
+  lb:
+    image: haproxy:3.2-alpine
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "8404:8404"
+    networks: [hybrid-cloud]
+
+networks:
+  hybrid-cloud:
+    external: true
