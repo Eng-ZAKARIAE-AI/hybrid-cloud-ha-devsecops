@@ -110,3 +110,10 @@ Statistiques HAProxy : http://localhost:8404/stats
 
 ---
  l-**Architecture Technique détaillée (les IPs, les VMs, o l-plan d'installation étape par étape)** soon.
+
+| Commande | Résultat |
+|---|---|
+| `make demo-waf` | Injection SQL et XSS bloquées (403), requête normale en 200 |
+| `make demo-zero-trust` | Pod d'un autre namespace bloqué ; pod privilégié et image `:latest` refusés |
+| `make demo-trivy` | Image de l'app acceptée, image vulnérable rejetée |
+| `make demo-failover` | Trafic basculé vers B en 6,3 s, base B primaire en 15,1 s, aucune donnée perdue |
