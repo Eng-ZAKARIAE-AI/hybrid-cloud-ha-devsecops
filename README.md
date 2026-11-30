@@ -2,7 +2,7 @@
 
 > **Conception et Déploiement d’une Architecture Cloud Hybride Multi-Cluster Haute Disponibilité, Sécurisée (Zero-Trust) et Automatisée selon l’approche DevSecOps.**
 
-*(B l-Darija : Bni o déployi wahed l-plateforme Cloud hybride fiha 2 clusters Kubernetes merboutin b VPN, m-2emna b Zero-Trust o WAF, kat-déploya automatiquement b GitOps, o ila ta7 wahed l-cluster kay-kheddem l-akhor automatiquement — o kolchi b 0 DH).*
+*(B l-Darija : Ndiro W7Ed l-plateforme Cloud hybride fiha 2 dyl clusters Kubernetes merboutin b VPN, renforce b Zero-Trust o WAF, nzido déployement automatiquement b GitOps, o ila ta7 wahed l-cluster kay-kheddem l-akhor automatiquement).*
 
 ---
 
