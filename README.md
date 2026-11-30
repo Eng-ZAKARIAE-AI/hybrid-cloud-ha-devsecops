@@ -45,11 +45,4 @@ Les entreprises modernes font face à trois défis majeurs lors du déploiement 
 4. **Démonstration de Disaster Recovery (Chaos Testing) :** Arrêt brutal du cluster principal (Primary) en direct et basculement automatique du trafic et de la base de données vers le cluster secondaire (Failover) en quelques secondes sans perte de données.
 
 ---
-
-### Nassi7a sghira bach t-presentih l-Prof :
-
-Ila swlek l-prof *"Fin gha-t-déployi hadchi wach khassna budget ?"*, goul lih :
-
-> *"L-architecture m-conçue bach t-khdem f AWS/GCP, walakin bach n-optimisiw les coûts (FinOps = 0 DH), ghadi n-khdem b des équivalents Cloud-Native Open-Source (K3s, CloudNativePG, Vault, Linkerd) f environnement virtualisé multi-réseaux / Oracle Cloud Free Tier, li kay-3tiw exactement nafs l-architecture o nafs l-niveau de sécurité dyal les grandes entreprises."*
-
  l-**Architecture Technique détaillée (les IPs, les VMs, o l-plan d'installation étape par étape)** soon.
