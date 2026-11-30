@@ -11,6 +11,11 @@ spec:
   bootstrap:
     pg_basebackup:
       source: site-a
+      database: app
+      owner: app
+      # Without this, CNPG generates a new app password on promotion and the app loses access.
+      secret:
+        name: app-db-credentials
   replica:
     enabled: true
     source: site-a
