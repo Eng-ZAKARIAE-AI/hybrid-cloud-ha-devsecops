@@ -10,3 +10,6 @@ __pycache__/
 .pytest_cache/
 # Ignore Ruff's local cache.
 .ruff_cache/
+
+
+rapport-avencement.md
