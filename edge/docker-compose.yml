@@ -1,32 +1,57 @@
+# Assign a stable Compose project name to the local edge stack.
 name: hybrid-edge
 
+# Define the containers that make up the edge stack.
 services:
+  # WAF service that inspects external HTTP requests.
   waf:
+    # Use the OWASP Core Rule Set image, which bundles Nginx and ModSecurity.
     image: owasp/modsecurity-crs:4.31.0-nginx-alpine-202611300311
+    # Configure the WAF container through environment variables.
     environment:
+      # Forward accepted requests to HAProxy on the Compose network.
       BACKEND: http://lb:8080
+      # Listen for external HTTP requests on container port 8080.
       PORT: "8080"
+      # Set the OWASP CRS paranoia level.
       PARANOIA: "1"
+      # Set the inbound anomaly score that triggers a block.
       ANOMALY_INBOUND: "5"
+      # Set the outbound anomaly score that triggers a block.
       ANOMALY_OUTBOUND: "4"
+      # Apply blocking rules at the configured paranoia level.
       BLOCKING_PARANOIA: "1"
+      # Enable ModSecurity rule enforcement rather than detection-only mode.
       MODSEC_RULE_ENGINE: "On"
+      # Send ModSecurity audit events to the container's standard output.
       MODSEC_AUDIT_LOG: /dev/stdout
+      # Emit audit events as JSON for easier log processing.
       MODSEC_AUDIT_LOG_FORMAT: JSON
+    # Publish the WAF's HTTP port on the Docker host.
     ports:
       - "8080:8080"
+    # Start HAProxy as a dependency of the WAF.
     depends_on:
       - lb
+    # Attach the WAF to the shared external network.
     networks: [hybrid-cloud]
 
+  # HAProxy routes requests from the WAF to the active Kubernetes site.
   lb:
+    # Use the HAProxy 3.2 Alpine image.
     image: haproxy:3.2-alpine
+    # Mount the repository's HAProxy configuration read-only in the container.
     volumes:
       - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    # Publish the HAProxy statistics frontend on the Docker host.
     ports:
       - "8404:8404"
+    # Attach HAProxy to the same external network as the WAF.
     networks: [hybrid-cloud]
 
+# Configure Docker networks used by this Compose project.
 networks:
+  # Reuse the Docker network created by scripts/up.sh.
   hybrid-cloud:
+    # Do not let Compose create or remove this shared network.
     external: true

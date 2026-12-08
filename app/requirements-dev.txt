@@ -1,4 +1,8 @@
+# Reuse the production/runtime dependencies for local development and tests.
 -r requirements.txt
+# Pytest runs the application's automated tests.
 pytest==9.2.0
+# HTTPX provides the HTTP client used by FastAPI's TestClient.
 httpx==0.29.0
+# Ruff runs lint and formatting checks.
 ruff==0.17.6

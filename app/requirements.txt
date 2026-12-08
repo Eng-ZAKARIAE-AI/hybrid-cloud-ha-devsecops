@@ -1,4 +1,8 @@
+# FastAPI provides the HTTP API framework.
 fastapi==0.165.0
+# Uvicorn serves the ASGI application.
 uvicorn==0.55.0
+# Psycopg supplies the PostgreSQL driver and binary dependencies.
 psycopg[binary]==3.3.9
+# Psycopg Pool manages reusable database connections.
 psycopg-pool==3.3.3

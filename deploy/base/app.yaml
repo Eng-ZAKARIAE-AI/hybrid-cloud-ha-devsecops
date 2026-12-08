@@ -1,90 +1,157 @@
+# Use the apps/v1 API for the application workload.
 apiVersion: apps/v1
+# Create a Deployment to keep the desired number of app pods running.
 kind: Deployment
+# Set the identity and labels of this Kubernetes object.
 metadata:
+  # Name used to refer to this Deployment.
   name: hybrid-app
+  # Labels that identify the workload.
   labels:
+    # Standard application name label used by selectors and tooling.
     app.kubernetes.io/name: hybrid-app
+# Configure the desired state of the Deployment.
 spec:
+  # Run two app pod replicas per site.
   replicas: 2
+  # Match pods with this label when managing replicas.
   selector:
     matchLabels:
       app.kubernetes.io/name: hybrid-app
+  # Define the pod template created by this Deployment.
   template:
+    # Apply labels and metadata to every app pod.
     metadata:
       labels:
         app.kubernetes.io/name: hybrid-app
+    # Configure the pod's security and containers.
     spec:
+      # Do not mount a Kubernetes API token into this pod.
       automountServiceAccountToken: false
+      # Apply security defaults to all containers in the pod.
       securityContext:
+        # Require processes to run as a non-root user.
         runAsNonRoot: true
+        # Set the numeric user ID for container processes.
         runAsUser: 10001
+        # Set the numeric group ID for container processes.
         runAsGroup: 10001
+        # Use the runtime's default seccomp system-call filter.
         seccompProfile:
           type: RuntimeDefault
+      # Define the application container.
       containers:
+        # First container in the pod: the FastAPI application.
         - name: app
+          # Use the image built and imported by scripts/up.sh.
           image: hybrid-app:0.1.0
+          # Reuse a locally imported image when available.
           imagePullPolicy: IfNotPresent
+          # Expose the application HTTP port inside the pod.
           ports:
+            # Give the port a name so probes and Services can refer to it.
             - name: http
+              # Match the Uvicorn port configured in app/Dockerfile.
               containerPort: 8000
+          # Provide the app's site identity and database connection settings.
           env:
+            # The site-specific Kustomize overlay replaces this placeholder.
             - name: SITE_NAME
               value: unset
+            # Read the database password from a Kubernetes Secret.
             - name: DB_PASSWORD
               valueFrom:
+                # Identify the Secret and key containing the password.
                 secretKeyRef:
                   name: app-db-credentials
                   key: password
+            # Build the PostgreSQL DSN using the injected password.
             - name: DATABASE_URL
               value: postgresql://app:$(DB_PASSWORD)@pg-rw:5432/app?connect_timeout=2
+          # Probe whether the app should receive traffic.
           readinessProbe:
+            # Use an HTTP GET request for the readiness check.
             httpGet:
+              # Check the app's liveness endpoint.
               path: /healthz
+              # Resolve the named HTTP port declared above.
               port: http
+            # Repeat the readiness probe every five seconds.
             periodSeconds: 5
+          # Restart the container if its liveness probe fails.
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
+            # Repeat the liveness probe every ten seconds.
             periodSeconds: 10
+          # Reserve and cap CPU/memory consumption for scheduling and isolation.
           resources:
+            # Minimum resources requested from the node scheduler.
             requests:
               cpu: 25m
               memory: 64Mi
+            # Maximum resources the container may consume.
             limits:
               cpu: 250m
               memory: 192Mi
+          # Restrict privileges available to this container.
           securityContext:
+            # Prevent the process from gaining additional privileges.
             allowPrivilegeEscalation: false
+            # Mount the container root filesystem read-only.
             readOnlyRootFilesystem: true
+            # Remove Linux capabilities not explicitly required.
             capabilities:
               drop: ["ALL"]
+# Separate the Deployment document from the Service document.
 ---
+# Use the core v1 API for the in-cluster Service.
 apiVersion: v1
+# Create a stable virtual IP and DNS name for app pods.
 kind: Service
+# Set the Service's identifying metadata.
 metadata:
+  # Service is addressed as hybrid-app within the namespace.
   name: hybrid-app
+# Configure how the Service selects and exposes app pods.
 spec:
+  # Route traffic only to pods with the application label.
   selector:
     app.kubernetes.io/name: hybrid-app
+  # Expose the app on port 80 inside the cluster.
   ports:
+    # Name the service port so the Ingress can reference it.
     - name: http
       port: 80
+      # Forward to the container port named http.
       targetPort: http
+# Separate the Service document from the Ingress document.
 ---
+# Use the networking.k8s.io/v1 API for the HTTP routing resource.
 apiVersion: networking.k8s.io/v1
+# Create an Ingress rule for incoming HTTP traffic.
 kind: Ingress
+# Set the Ingress object's identifying metadata.
 metadata:
+  # Use a name that reflects the application it routes to.
   name: hybrid-app
+# Define host/path routing rules.
 spec:
+  # Provide a rule without a host restriction, matching requests for any host.
   rules:
+    # Configure HTTP path routing for this rule.
     - http:
+        # List the URL paths to route.
         paths:
+          # Route all paths beginning with / to the app Service.
           - path: /
+            # Match the path and any subpaths.
             pathType: Prefix
+            # Identify the Kubernetes Service that receives matching requests.
             backend:
               service:
                 name: hybrid-app
+                # Use the named HTTP Service port.
                 port:
                   name: http

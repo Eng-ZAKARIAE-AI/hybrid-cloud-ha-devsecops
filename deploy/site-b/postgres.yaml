@@ -1,36 +1,51 @@
 # Site B runs a CloudNativePG replica cluster that streams WAL from site A.
 # Promote it by setting spec.replica.enabled=false (see scripts/failover.sh).
+# Use the CloudNativePG custom resource API.
 apiVersion: postgresql.cnpg.io/v1
+# Define the site-B PostgreSQL cluster.
 kind: Cluster
+# Name the database cluster object.
 metadata:
   name: pg
+# Configure replica bootstrap, source and resource limits.
 spec:
+  # Run one PostgreSQL instance in the site-B cluster.
   instances: 1
+  # Request a one-gigabyte persistent volume for the replica's data.
   storage:
     size: 1Gi
+  # Bootstrap the replica by taking a base backup from site A.
   bootstrap:
     pg_basebackup:
       source: site-a
+  # Enable replica mode and identify its upstream cluster.
   replica:
     enabled: true
     source: site-a
+  # Define connection information and TLS files for the upstream cluster.
   externalClusters:
+    # Give the upstream cluster the logical name referenced above.
     - name: site-a
+      # Set the host, port, replication role, database and TLS verification mode.
       connectionParameters:
         host: site-a-pg
         port: "5432"
         user: streaming_replica
         dbname: postgres
         sslmode: verify-ca
+      # Reference the client private key copied to site B by scripts/up.sh.
       sslKey:
         name: site-a-replication
         key: tls.key
+      # Reference the matching client certificate.
       sslCert:
         name: site-a-replication
         key: tls.crt
+      # Reference the CA certificate used to verify the site-A endpoint.
       sslRootCert:
         name: site-a-ca
         key: ca.crt
+  # Set CPU and memory requests/limits for the database container.
   resources:
     requests:
       cpu: 50m
@@ -39,10 +54,14 @@ spec:
       memory: 512Mi
 ---
 # Selector-less service; scripts/up.sh creates the EndpointSlice that points at site A.
+# Use the core Kubernetes API for this in-cluster Service.
 apiVersion: v1
+# Create a Service whose endpoints are supplied separately.
 kind: Service
+# Name the DNS endpoint used by the site-B replica configuration.
 metadata:
   name: site-a-pg
+# Define the port through which the replica reaches the site-A node port.
 spec:
   ports:
     - name: postgres

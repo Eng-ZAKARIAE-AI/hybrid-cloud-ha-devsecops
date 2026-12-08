@@ -1,18 +1,28 @@
 # Site A hosts the primary PostgreSQL cluster.
+# Use the CloudNativePG custom resource API.
 apiVersion: postgresql.cnpg.io/v1
+# Define a PostgreSQL cluster managed by the CNPG operator.
 kind: Cluster
+# Name the database cluster and namespace-scoped object.
 metadata:
   name: pg
+# Configure primary initialization, storage and resource requests.
 spec:
+  # Run one PostgreSQL instance in this site's cluster.
   instances: 1
+  # Request a one-gigabyte persistent volume for database data.
   storage:
     size: 1Gi
+  # Initialize a new database when this cluster is first created.
   bootstrap:
+    # Create the initial database and owner.
     initdb:
       database: app
       owner: app
+      # Use the shared app credentials Secret for the database owner.
       secret:
         name: app-db-credentials
+  # Set CPU and memory requests/limits for the database container.
   resources:
     requests:
       cpu: 50m
@@ -21,33 +31,49 @@ spec:
       memory: 512Mi
 ---
 # Cross-site replication endpoint (reached by site B over the inter-site network).
+# Use the core Kubernetes API for the replication Service.
 apiVersion: v1
+# Create a network Service for PostgreSQL replication traffic.
 kind: Service
+# Name the Service used as the site-A replication endpoint.
 metadata:
   name: pg-cross-site
+# Configure the Service's node exposure and selected pod.
 spec:
+  # Expose the Service through a port on the Kubernetes node.
   type: NodePort
+  # Route connections to the current primary instance only.
   selector:
     cnpg.io/cluster: pg
     cnpg.io/instanceRole: primary
+  # Define the PostgreSQL Service port and its node-level port.
   ports:
     - name: postgres
       port: 5432
       targetPort: 5432
       nodePort: 30432
+# Separate the Service from the replication ingress policy.
 ---
+# Use the Kubernetes NetworkPolicy API.
 apiVersion: networking.k8s.io/v1
+# Create a policy allowing cross-site replication connections.
 kind: NetworkPolicy
+# Name the site-A replication ingress rule.
 metadata:
   name: allow-site-b-replication
+# Select the database pods and specify accepted sources.
 spec:
+  # Apply this rule to PostgreSQL instances in the pg cluster.
   podSelector:
     matchLabels:
       cnpg.io/cluster: pg
+  # Restrict this policy to incoming connections.
   policyTypes: ["Ingress"]
+  # Allow replication connections from the Docker inter-site subnet.
   ingress:
     - from:
         - ipBlock:
             cidr: 172.28.0.0/16
+      # Accept incoming PostgreSQL traffic.
       ports:
         - port: 5432

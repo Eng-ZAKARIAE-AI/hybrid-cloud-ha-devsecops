@@ -1,68 +1,131 @@
+# Nom affiché pour ce workflow dans l'onglet Actions de GitHub.
 name: CI
 
+# Déclencheurs du workflow.
 on:
+  # Exécute la CI après chaque push sur la branche principale.
   push:
+    # La branche suivie pour les push est main.
     branches: [main]
+  # Exécute aussi la CI pour chaque pull request, quelle que soit sa branche cible.
   pull_request:
 
+# Permissions accordées au jeton GITHUB_TOKEN pour tous les jobs.
 permissions:
+  # Les jobs peuvent lire le dépôt, sans permission d'écriture déclarée ici.
   contents: read
 
+# Définition des tâches exécutées par GitHub Actions.
 jobs:
+  # Job de lint et de tests de l'application Python.
   app:
+    # Nom lisible du job dans l'interface GitHub.
     name: App tests & lint
+    # Machine virtuelle Linux fournie par GitHub Actions.
     runs-on: ubuntu-latest
+    # Valeurs par défaut des étapes exécutées par une commande shell.
     defaults:
       run:
+        # Les commandes shell de ce job démarrent dans le dossier de l'application.
         working-directory: app
+    # Étapes exécutées dans l'ordre pour valider l'application.
     steps:
+      # Récupère le code source ; la référence est épinglée à un SHA pour la reproductibilité.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Installe Python avec l'action officielle épinglée à un SHA.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        # Paramètres transmis à l'action d'installation de Python.
         with:
+          # Version de Python utilisée pour les contrôles et les tests.
           python-version: "3.13"
+      # Installe les dépendances de test et de lint listées dans le manifeste du projet.
       - run: pip install -r requirements-dev.txt
+      # Vérifie les erreurs de lint dans le code Python.
       - run: ruff check .
+      # Vérifie que le formatage du code correspond à Ruff, sans modifier les fichiers.
       - run: ruff format --check .
+      # Lance les tests pytest en mode résumé.
       - run: pytest -q
 
+  # Job de validation des manifestes Kubernetes et des configurations d'infrastructure.
   manifests:
+    # Nom lisible du job dans l'interface GitHub.
     name: Kubernetes manifests
+    # Machine virtuelle Linux fournie par GitHub Actions.
     runs-on: ubuntu-latest
+    # Étapes de validation des ressources Kubernetes et des scripts shell.
     steps:
+      # Récupère le dépôt sur la machine du runner ; action épinglée à un SHA.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Étape qui installe kubeconform pour vérifier les schémas Kubernetes.
       - name: Install kubeconform
+        # Le bloc qui suit est un script shell exécuté par le runner.
         run: |
+          # Télécharge l'archive Linux officielle de kubeconform, puis la décompresse
+          # dans /usr/local/bin en ne conservant que l'exécutable kubeconform.
           curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz \
             | sudo tar xz -C /usr/local/bin kubeconform
+      # Étape qui génère et valide les deux overlays Kustomize.
       - name: Validate kustomize overlays
+        # Exécute les commandes de rendu et de validation dans le shell du runner.
         run: |
+          # Parcourt les configurations propres à chacun des deux sites.
           for overlay in site-a site-b; do
+            # Rend l'overlay puis valide strictement les ressources ; les schémas
+            # manquants sont ignorés (par exemple ceux de ressources personnalisées).
             kubectl kustomize "deploy/$overlay" | kubeconform -strict -summary -ignore-missing-schemas
+          # Termine la boucle après avoir validé site-a et site-b.
           done
+          # Valide également les ressources de politique Kubernetes du dépôt.
           kubeconform -strict -summary deploy/policies
+      # Étape qui analyse les scripts Bash avec ShellCheck et suit leurs sources.
       - name: ShellCheck scripts
+        # Le flag -x autorise ShellCheck à suivre les fichiers sourcés par les scripts.
         run: shellcheck -x scripts/*.sh
+      # Étape qui recherche les mauvaises configurations IaC de sévérité élevée.
       - name: Trivy IaC misconfiguration scan
+        # Lance l'action Trivy épinglée à un SHA pour analyser les configurations.
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        # Paramètres passés à l'action Trivy.
         with:
+          # Sélectionne le mode d'analyse des configurations (Infrastructure as Code).
           scan-type: config
+          # Analyse la racine du dépôt.
           scan-ref: .
+          # Exclut les fichiers de démonstration de cette analyse de configuration.
           skip-dirs: demo
+          # Limite les résultats bloquants aux niveaux HIGH et CRITICAL.
           severity: HIGH,CRITICAL
+          # Fait échouer le job si Trivy trouve une configuration correspondant aux filtres.
           exit-code: "1"
 
+  # Job qui construit l'image applicative et bloque les vulnérabilités configurées.
   image:
+    # Nom lisible du job dans l'interface GitHub.
     name: Build & Trivy gate
+    # Machine virtuelle Linux fournie par GitHub Actions.
     runs-on: ubuntu-latest
+    # Attend que les tests et le lint de l'application aient réussi.
     needs: app
+    # Étapes de construction et d'analyse de l'image Docker.
     steps:
+      # Récupère le code source ; action épinglée à un SHA.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Étape qui construit l'image à partir du Dockerfile de l'application.
       - name: Build image
+        # Utilise le SHA du commit comme tag local distinct pour cette exécution.
         run: docker build -t hybrid-app:${{ github.sha }} app
+      # Étape qui recherche les vulnérabilités de l'image avec Trivy.
       - name: Trivy vulnerability gate (blocks HIGH/CRITICAL with a fix available)
+        # Action Trivy épinglée à un SHA ; elle analyse l'image construite ci-dessus.
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        # Paramètres de l'analyse de vulnérabilités de l'image.
         with:
+          # Image construite pour le commit courant.
           image-ref: hybrid-app:${{ github.sha }}
+          # Seuils de gravité examinés par cette étape.
           severity: HIGH,CRITICAL
+          # N'échoue pas pour les vulnérabilités sans correctif disponible.
           ignore-unfixed: true
+          # Renvoie un code d'échec si une vulnérabilité correspondant aux filtres subsiste.
           exit-code: "1"

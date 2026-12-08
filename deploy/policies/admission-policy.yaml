@@ -1,35 +1,56 @@
 # Built-in ValidatingAdmissionPolicy (no extra controller) enforcing supply-chain rules
 # on every namespace labelled hybrid-cloud/policy=enforced.
+# Use the admission registration API for Kubernetes admission policies.
 apiVersion: admissionregistration.k8s.io/v1
+# Define a policy that validates pod creation and updates.
 kind: ValidatingAdmissionPolicy
+# Name the policy used by the binding below.
 metadata:
   name: hybrid-cloud-workload-rules
+# Configure when the policy applies and what it validates.
 spec:
+  # Reject matching requests if the policy cannot be evaluated.
   failurePolicy: Fail
+  # Match pod create and update requests.
   matchConstraints:
+    # Describe the API resources and operations checked by this policy.
     resourceRules:
+      # Apply to core v1 Pod objects when they are created or updated.
       - apiGroups: [""]
         apiVersions: ["v1"]
         operations: ["CREATE", "UPDATE"]
         resources: ["pods"]
+  # Define reusable CEL variables for the validation expressions.
   variables:
+    # Combine regular and init containers so both receive the same checks.
     - name: containers
       expression: "object.spec.containers + (has(object.spec.initContainers) ? object.spec.initContainers : [])"
+  # Define the CEL conditions a matching pod must satisfy.
   validations:
+    # Require container images to specify a non-latest tag.
     - expression: "variables.containers.all(c, c.image.contains(':') && !c.image.endsWith(':latest'))"
       message: "images must use an explicit, non-latest tag"
+    # This folded CEL expression rejects any container explicitly marked privileged.
     - expression: >-
         variables.containers.all(c, !has(c.securityContext) || !has(c.securityContext.privileged)
         || c.securityContext.privileged == false)
       message: "privileged containers are forbidden"
+# Separate the policy from the binding that enables it.
 ---
+# Use the admission registration API for the policy binding.
 apiVersion: admissionregistration.k8s.io/v1
+# Bind the validation policy to namespaces selected below.
 kind: ValidatingAdmissionPolicyBinding
+# Name the binding for the workload policy.
 metadata:
   name: hybrid-cloud-workload-rules
+# Select the policy and the namespaces where it is enforced.
 spec:
+  # Reference the policy declared in the first document.
   policyName: hybrid-cloud-workload-rules
+  # Deny API requests when a validation expression fails.
   validationActions: ["Deny"]
+  # Match namespaces by their policy opt-in label.
   matchResources:
     namespaceSelector:
       matchLabels:

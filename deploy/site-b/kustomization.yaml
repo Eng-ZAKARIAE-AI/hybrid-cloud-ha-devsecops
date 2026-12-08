@@ -1,14 +1,26 @@
+# Select the Kustomize API version.
 apiVersion: kustomize.config.k8s.io/v1beta1
+# Declare this file as a Kustomize overlay.
 kind: Kustomization
+# Apply resources in this overlay to the application namespace.
 namespace: hybrid-app
+# Include the shared application base and site-B database resources.
 resources:
+  # Reuse the common namespace, app, Service, Ingress and policies.
   - ../base
+  # Add the standby PostgreSQL replica cluster and upstream endpoint.
   - postgres.yaml
+# Apply a targeted patch to the shared Deployment.
 patches:
+  # Find the app Deployment to set its site identity.
   - target:
       kind: Deployment
       name: hybrid-app
+    # Replace the placeholder SITE_NAME environment value with site-b.
     patch: |-
+      # Select the first environment variable in the first app container.
       - op: replace
+        # JSON Pointer path to the SITE_NAME value.
         path: /spec/template/spec/containers/0/env/0/value
+        # Value used by the API to identify this site.
         value: site-b

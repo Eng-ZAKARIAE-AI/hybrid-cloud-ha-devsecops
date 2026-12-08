@@ -1,7 +1,13 @@
+# Pytest configuration section.
 [tool.pytest.ini_options]
+# Add the current app directory to Python's import search path.
 pythonpath = ["."]
+# Discover tests only in this directory.
 testpaths = ["tests"]
 
+# Ruff linter and formatter configuration section.
 [tool.ruff]
+# Set the maximum permitted source line length.
 line-length = 120
+# Parse and lint code using Python 3.13 language rules.
 target-version = "py313"

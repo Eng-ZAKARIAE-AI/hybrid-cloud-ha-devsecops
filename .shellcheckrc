@@ -1,1 +1,2 @@
+# Resolve sourced shell files relative to the directory containing each script.
 source-path=SCRIPTDIR

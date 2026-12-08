@@ -1,7 +1,14 @@
+# Select the Kustomize API version used by this configuration.
 apiVersion: kustomize.config.k8s.io/v1beta1
+# Declare this file as a Kustomize resource collection.
 kind: Kustomization
+# Apply this namespace to resources rendered by the base.
 namespace: hybrid-app
+# List the manifests that make up the shared app base.
 resources:
+  # Create the namespace and its policy labels.
   - namespace.yaml
+  # Deploy the application, Service and Ingress.
   - app.yaml
+  # Apply ingress NetworkPolicies for the app and database.
   - networkpolicies.yaml

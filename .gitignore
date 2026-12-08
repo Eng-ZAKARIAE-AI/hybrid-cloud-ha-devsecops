@@ -1,6 +1,12 @@
+# Ignore the local question sheet; it is not intended for version control.
 prof-questions.md
+# Ignore Python bytecode cache directories.
 __pycache__/
+# Ignore compiled Python bytecode files.
 *.pyc
+# Ignore a project-local Python virtual environment.
 .venv/
+# Ignore pytest's local cache.
 .pytest_cache/
+# Ignore Ruff's local cache.
 .ruff_cache/

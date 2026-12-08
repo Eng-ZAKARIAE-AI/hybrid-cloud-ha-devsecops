@@ -1,70 +1,109 @@
 # Zero-Trust baseline: nothing can reach a pod in this namespace unless explicitly allowed.
+# Use the Kubernetes NetworkPolicy API.
 apiVersion: networking.k8s.io/v1
+# Create a policy that selects every pod in its namespace.
 kind: NetworkPolicy
+# Identify this default ingress policy.
 metadata:
   name: default-deny-ingress
+# Define which pod traffic is isolated.
 spec:
+  # An empty selector matches all pods in the namespace.
   podSelector: {}
+  # Apply this policy only to incoming connections.
   policyTypes: ["Ingress"]
+# Separate this policy from the ingress-controller exception.
 ---
+# Use the Kubernetes NetworkPolicy API.
 apiVersion: networking.k8s.io/v1
+# Create a policy allowing the ingress controller to contact the app.
 kind: NetworkPolicy
+# Identify this app ingress exception.
 metadata:
   name: allow-ingress-controller-to-app
+# Select the application pods and permitted traffic.
 spec:
+  # Restrict this allow rule to app pods.
   podSelector:
     matchLabels:
       app.kubernetes.io/name: hybrid-app
+  # Apply the rule to incoming connections on selected app pods.
   policyTypes: ["Ingress"]
+  # Define allowed sources and destination ports.
   ingress:
+    # Add a rule for traffic from the ingress controller.
     - from:
+        # Require the source pod to be in the system namespace.
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
+          # Also require the Traefik pod label.
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
+      # Allow the app's HTTP container port.
       ports:
         - port: 8000
+# Separate this policy from the PostgreSQL ingress exception.
 ---
+# Use the Kubernetes NetworkPolicy API.
 apiVersion: networking.k8s.io/v1
+# Create a policy allowing application pods to contact PostgreSQL.
 kind: NetworkPolicy
+# Identify the app-to-database policy.
 metadata:
   name: allow-app-to-postgres
+# Select PostgreSQL pods and define allowed ingress.
 spec:
+  # Select instances managed as part of the pg CNPG cluster.
   podSelector:
     matchLabels:
       cnpg.io/cluster: pg
+  # Apply the rule to incoming connections on selected database pods.
   policyTypes: ["Ingress"]
+  # Permit the app pods to connect to PostgreSQL.
   ingress:
     - from:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: hybrid-app
+      # Allow PostgreSQL's standard TCP port.
       ports:
         - port: 5432
+# Separate this policy from the CNPG operator and replication exceptions.
 ---
+# Use the Kubernetes NetworkPolicy API.
 apiVersion: networking.k8s.io/v1
+# Create a policy allowing operator and cluster-instance traffic.
 kind: NetworkPolicy
+# Identify the CloudNativePG policy.
 metadata:
   name: allow-cnpg-operator-and-instances
+# Select database pods and specify the required ingress sources.
 spec:
+  # Select instances managed as part of the pg CNPG cluster.
   podSelector:
     matchLabels:
       cnpg.io/cluster: pg
+  # Apply the rules to incoming connections on selected database pods.
   policyTypes: ["Ingress"]
+  # Allow the CNPG operator and peer database instances.
   ingress:
+    # Permit the operator namespace to reach its managed database pods.
     - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: cnpg-system
+      # Allow the CNPG management and PostgreSQL ports from the operator.
       ports:
         - port: 8000
         - port: 5432
+    # Permit database pods in the same namespace to communicate with peers.
     - from:
         - podSelector:
             matchLabels:
               cnpg.io/cluster: pg
+      # Allow PostgreSQL and CNPG instance-management traffic between peers.
       ports:
         - port: 5432
         - port: 8000

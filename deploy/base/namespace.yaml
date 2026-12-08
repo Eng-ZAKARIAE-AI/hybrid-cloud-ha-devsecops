@@ -1,8 +1,16 @@
+# Use the core Kubernetes API to create a namespace.
 apiVersion: v1
+# Define the namespace that contains the app and database resources.
 kind: Namespace
+# Set the namespace name and policy labels.
 metadata:
+  # Namespace used by both site overlays.
   name: hybrid-app
+  # Attach labels consumed by admission and Pod Security policies.
   labels:
+    # Opt this namespace into the repository's ValidatingAdmissionPolicy binding.
     hybrid-cloud/policy: enforced
+    # Enforce Kubernetes Pod Security Standards at the restricted level.
     pod-security.kubernetes.io/enforce: restricted
+    # Use the cluster's latest supported restricted policy version.
     pod-security.kubernetes.io/enforce-version: latest
